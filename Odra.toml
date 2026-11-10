@@ -1,0 +1,8 @@
+[[contracts]]
+fqn = "x402_upto::proxy::X402UptoPermit2Proxy"
+
+[[contracts]]
+fqn = "permit2::permit2::Permit2"
+
+[[contracts]]
+fqn = "permit2::testing::token::TestToken"

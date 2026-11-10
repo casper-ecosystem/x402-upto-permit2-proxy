@@ -1,0 +1,16 @@
+last_updated = "2026-11-04T12:05:31Z"
+
+[[contracts]]
+name = "Permit2"
+package_name = "Permit2"
+package_hash = "hash-6398a5df8bfafac003ecbb5a691fe7d10fa3f65f35a75471b757d0d39ffca4ae"
+
+[[contracts]]
+name = "X402UptoPermit2Proxy"
+package_name = "X402UptoPermit2Proxy"
+package_hash = "hash-3092fce0e90825eda0c6e6398a1a1549de9e43a7f3cd11362cf629b94c887005"
+
+[[contracts]]
+name = "TestToken"
+package_name = "TestToken"
+package_hash = "hash-0cb6f94834c60510d532b0ae077b18b4100874a4c867396d61c2b13c790ead52"

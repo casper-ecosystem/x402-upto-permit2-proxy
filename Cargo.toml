@@ -1,0 +1,54 @@
+[package]
+name = "x402-upto"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+permit2 = { workspace = true }
+odra = { workspace = true }
+casper-eip-712 = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+odra-build = { workspace = true }
+
+[dev-dependencies]
+odra-test = { workspace = true }
+odra-modules = { workspace = true }
+
+[build-dependencies]
+odra-build = { workspace = true }
+
+[[bin]]
+name = "x402_upto_build_contract"
+path = "bin/build_contract.rs"
+test = false
+
+[[bin]]
+name = "x402_upto_build_schema"
+path = "bin/build_schema.rs"
+test = false
+
+[workspace]
+members = [".", "x402-upto-cli"]
+default-members = ["."]
+resolver = "2"
+
+[workspace.dependencies]
+permit2 = { git = "https://github.com/casper-ecosystem/permit2" }
+permit2-cli = { git = "https://github.com/casper-ecosystem/permit2" }
+odra = { version = "2.10.1", default-features = false }
+odra-modules = { version = "2.10.1", default-features = false }
+odra-build = "2.10.1"
+odra-test = "2.10.1"
+odra-cli = "2.10.1"
+casper-eip-712 = { version = "1.2", default-features = false }
+
+[profile.release]
+codegen-units = 1
+lto = true
+panic = "abort"
+opt-level = "z"
+strip = true
+
+[profile.dev.package."*"]
+opt-level = 3

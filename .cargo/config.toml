@@ -1,0 +1,4 @@
+# casper-ecosystem/permit2 is a private repository: fetch it with the git CLI
+# so cargo uses your existing GitHub credentials (SSH agent or credential helper).
+[net]
+git-fetch-with-cli = true

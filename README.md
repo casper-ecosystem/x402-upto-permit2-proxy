@@ -1,0 +1,63 @@
+# X402UptoPermit2Proxy for Casper
+
+Odra implementation of the Casper pieces of the x402 `upto` scheme (`docs/scheme_upto_casper.md`): the `Witness` the payer signs together with a Permit2 `PermitWitnessTransferFrom`, and `X402UptoPermit2Proxy`, the Permit2 spender that settles it.
+
+Permit2 lives in its own repository, Permit2. This repository depends on it by path, so check both out side by side:
+
+```
+x402/
+├── Permit2/               # permit2 contract crate and permit2-cli
+└── X402UptoPermit2Proxy/  # this repository
+```
+
+## Entry points
+
+| Entry point | Caller |
+| --- | --- |
+| `init(permit2)` | Deployer |
+| `permit2()` | Anyone |
+| `settle(token, amount, nonce, deadline, owner, public_key, signature, settlement_amount, to, facilitator, valid_after)` | Facilitator |
+
+`settle` reverts, in order, with 39000 `InvalidAmount` if `settlement_amount` is 0, 39001 `AmountExceedsPermitted` if it exceeds the signed `amount`, 39002 `UnauthorizedFacilitator` unless the caller is `facilitator`, and 39003 `PaymentTooEarly` before `valid_after`. It then calls Permit2's `permit_witness_transfer_from` with the witness `(to, facilitator, valid_after)` and `to` as the recipient, so Permit2's errors (38000–38008) pass through, and emits `Settled { owner, facilitator, token, to, amount, nonce, valid_after, witness }` with the same `witness` as Permit2's `PermittedWitnessTransfer`. The proxy has no admin and cannot be upgraded.
+
+## Signing
+
+The payer signs Permit2's `PermitWitnessTransferFrom` with the proxy as `spender`, under Permit2's EIP-712 domain `{ name: "Permit2", version: "1", chain_name, contract_package_hash }` (see the Permit2 README for the Casper address encoding and signature format):
+
+```
+PermitWitnessTransferFrom(TokenPermissions permitted,address spender,uint256 nonce,uint256 deadline,Witness witness)TokenPermissions(address token,uint256 amount)Witness(address to,address facilitator,uint256 validAfter)
+```
+
+## Develop
+
+Requires `nightly-2026-01-01` (pinned in `rust-toolchain`) with the `wasm32-unknown-unknown` target, `cargo-odra`, `wasm-strip` and `wasm-opt`.
+
+```bash
+cargo +nightly-2026-01-01 install cargo-odra --locked --force --ignore-rust-version
+```
+
+```bash
+just test          # OdraVM
+just test-casper   # real Casper execution engine
+just build         # wasm/X402UptoPermit2Proxy.wasm, plus Permit2.wasm and TestToken.wasm for tests and the CLI
+```
+
+`TestToken` (from the Permit2 crate) is a test-only CEP-18 with unrestricted `mint`. Never deploy it to mainnet; the CLI deploys it only through the `DeployTestToken` scenario, for local and test networks.
+
+## CLI
+
+`x402-upto-cli` (built on `odra-cli` and `permit2-cli`) deploys the proxy and settles signed payments against a live network. Contract addresses are recorded in `resources/<network>-contracts.toml`.
+
+Setup: build the Wasm (`just build`), then copy `.env.example` to `.env` and fill in the node, network and key paths. Account 0 (`ODRA_CASPER_LIVENET_SECRET_KEY_PATH`) is the deployer and token owner; account 2 (`ODRA_CASPER_LIVENET_KEY_2`) is the client that approves Permit2 and signs `UptoSettle`; account 3 (`ODRA_CASPER_LIVENET_KEY_3`) is the facilitator that settles it. Account 1 is unused but must be set, because Odra stops loading keys at the first missing one.
+
+```bash
+just cli deploy                                   # X402UptoPermit2Proxy bound to Permit2 (deploys Permit2 if the contracts file has none)
+just cli scenario DeployTestToken                 # test networks only: TestToken + 1,000,000 TST to account 0
+just cli scenario ApprovePermit2                  # account 2 approves Permit2 on the token (U256::MAX)
+just cli scenario UptoSettle --amount 5000 --settlement_amount 1858 --to <account-hash-...>   # account 2 signs, account 3 settles
+just cli contract X402UptoPermit2Proxy permit2
+```
+
+`deploy` uses the `Permit2` entry in the contracts file. To bind the proxy to a Permit2 deployed from the Permit2 repository, copy that `[[contracts]]` entry from its `resources/<network>-contracts.toml` into this repository's file first; otherwise `deploy` deploys a new Permit2 with chain name `casper:<ODRA_CASPER_LIVENET_CHAIN_NAME>` (or `PERMIT2_CHAIN_NAME`). It stops if the contracts file holds a proxy bound to another Permit2.
+
+Scenarios default `--token` to the deployed `TestToken`; pass `--token <hash-...>` for any other CEP-18. `UptoSettle` picks a random unordered nonce unless `--nonce` is given, defaults `--settlement_amount` to `--amount`, `--valid_after` to now − 60 s, `--deadline` to now + 1 hour, and rejects a `--valid_after` later than `--deadline`. Run `just cli scenario <Name> --help` for every option.

@@ -1,0 +1,19 @@
+[package]
+name = "x402-upto-cli"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+x402-upto = { path = ".." }
+permit2 = { workspace = true }
+permit2-cli = { workspace = true }
+odra = { workspace = true }
+odra-cli = { workspace = true }
+casper-eip-712 = { workspace = true }
+
+[dev-dependencies]
+odra-test = { workspace = true }
+
+[[bin]]
+name = "x402-upto-cli"
+path = "bin/main.rs"

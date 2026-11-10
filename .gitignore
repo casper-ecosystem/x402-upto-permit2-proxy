@@ -1,0 +1,10 @@
+/.idea
+/target
+/wasm
+# Keep deployed-contract records (resources/<network>-contracts.toml), ignore the rest.
+/resources/*
+!/resources/*-contracts.toml
+/resources/casper-net-1-contracts.toml
+.env
+.claude
+/docs
