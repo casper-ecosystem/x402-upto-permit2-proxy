@@ -496,3 +496,12 @@ fn paused_permit2_blocks_settlement_until_unpaused() {
 
     assert_eq!(f.token.balance_of(&f.recipient), U256::from(AMOUNT));
 }
+
+/// Error codes are part of the public interface: clients match on them.
+#[test]
+fn error_codes_are_stable() {
+    assert_eq!(Error::InvalidAmount as u16, 40_230);
+    assert_eq!(Error::AmountExceedsPermitted as u16, 40_231);
+    assert_eq!(Error::UnauthorizedFacilitator as u16, 40_232);
+    assert_eq!(Error::PaymentTooEarly as u16, 40_233);
+}
