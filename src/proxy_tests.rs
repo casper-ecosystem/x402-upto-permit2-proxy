@@ -10,6 +10,7 @@ use odra::casper_types::{bytesrepr::Bytes, PublicKey, U256};
 use odra::host::{Deployer, HostEnv};
 use odra::prelude::*;
 use odra_modules::cep18::errors::Error as Cep18Error;
+use odra_modules::security::errors::Error as PauseError;
 use permit2::eip712::{domain_separator, hash_witness_typed_data, TokenPermissions};
 use permit2::errors::Error as Permit2Error;
 use permit2::events::PermittedWitnessTransfer;
@@ -42,6 +43,10 @@ fn setup() -> Fixture {
         &env,
         Permit2InitArgs {
             chain_name: CHAIN_NAME.to_string(),
+            contract_name: None,
+            contract_description: None,
+            contract_icon_uri: None,
+            contract_project_uri: None,
         },
     );
     let mut token = TestToken::deploy(
@@ -394,4 +399,29 @@ fn token_failure_reverts_whole_settlement() {
     assert_eq!(result, Err(Cep18Error::InsufficientAllowance.into()));
     assert!(!f.permit2.is_nonce_used(f.owner, U256::zero()));
     assert_eq!(f.env.events_count(&f.proxy), events);
+}
+
+/// The proxy has no pause of its own: pausing Permit2 is its emergency stop.
+/// A paused settlement leaves the payment intact, so it settles after unpause.
+#[test]
+fn paused_permit2_blocks_settlement_until_unpaused() {
+    let mut f = setup();
+    let p = f.sign_default();
+    let admin = f.permit2.get_admin();
+    f.env.set_caller(admin);
+    f.permit2.pause();
+    let events = f.env.events_count(&f.proxy);
+
+    let result = f.settle(f.facilitator, &p, U256::from(AMOUNT));
+
+    assert_eq!(result, Err(PauseError::UnpausedRequired.into()));
+    assert!(!f.permit2.is_nonce_used(f.owner, U256::zero()));
+    assert_eq!(f.token.balance_of(&f.recipient), U256::zero());
+    assert_eq!(f.env.events_count(&f.proxy), events);
+
+    f.env.set_caller(admin);
+    f.permit2.unpause();
+    f.settle(f.facilitator, &p, U256::from(AMOUNT)).unwrap();
+
+    assert_eq!(f.token.balance_of(&f.recipient), U256::from(AMOUNT));
 }

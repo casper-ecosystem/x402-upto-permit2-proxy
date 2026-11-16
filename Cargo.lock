@@ -2389,7 +2389,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 [[package]]
 name = "permit2"
 version = "0.1.0"
-source = "git+https://github.com/casper-ecosystem/permit2#e072d927abde23222980ad630b887909278177aa"
+source = "git+https://github.com/casper-ecosystem/permit2#b044fcdd019cfb7e3d5e4b82ea925fb0c2671f8b"
 dependencies = [
  "casper-eip-712",
  "odra",
@@ -2400,7 +2400,7 @@ dependencies = [
 [[package]]
 name = "permit2-cli"
 version = "0.1.0"
-source = "git+https://github.com/casper-ecosystem/permit2#e072d927abde23222980ad630b887909278177aa"
+source = "git+https://github.com/casper-ecosystem/permit2#b044fcdd019cfb7e3d5e4b82ea925fb0c2671f8b"
 dependencies = [
  "casper-eip-712",
  "getrandom 0.2.17",

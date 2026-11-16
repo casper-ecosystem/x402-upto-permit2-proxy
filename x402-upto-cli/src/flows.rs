@@ -109,6 +109,17 @@ mod tests {
 
     const CHAIN_NAME: &str = "casper:casper-test";
 
+    /// Permit2 install arguments without CEP-96 metadata.
+    fn permit2_init_args() -> Permit2InitArgs {
+        Permit2InitArgs {
+            chain_name: CHAIN_NAME.to_string(),
+            contract_name: None,
+            contract_description: None,
+            contract_icon_uri: None,
+            contract_project_uri: None,
+        }
+    }
+
     struct Fixture {
         env: HostEnv,
         permit2: Permit2HostRef,
@@ -124,12 +135,7 @@ mod tests {
         let owner = env.get_account(0);
         let facilitator = env.get_account(1);
         let recipient = env.get_account(2);
-        let permit2 = Permit2::deploy(
-            &env,
-            Permit2InitArgs {
-                chain_name: CHAIN_NAME.to_string(),
-            },
-        );
+        let permit2 = Permit2::deploy(&env, permit2_init_args());
         let mut token = TestToken::deploy(
             &env,
             TestTokenInitArgs {
@@ -196,12 +202,7 @@ mod tests {
     #[test]
     fn proxy_check_rejects_other_permit2() {
         let f = setup();
-        let other = Permit2::deploy(
-            &f.env,
-            Permit2InitArgs {
-                chain_name: CHAIN_NAME.to_string(),
-            },
-        );
+        let other = Permit2::deploy(&f.env, permit2_init_args());
 
         assert_eq!(check_proxy_permit2(&f.proxy, f.permit2.address()), Ok(()));
         let message = check_proxy_permit2(&f.proxy, other.address()).unwrap_err();

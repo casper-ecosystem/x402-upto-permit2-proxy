@@ -2,13 +2,7 @@
 
 Odra implementation of the Casper pieces of the x402 `upto` scheme (`docs/scheme_upto_casper.md`): the `Witness` the payer signs together with a Permit2 `PermitWitnessTransferFrom`, and `X402UptoPermit2Proxy`, the Permit2 spender that settles it.
 
-Permit2 lives in its own repository, Permit2. This repository depends on it by path, so check both out side by side:
-
-```
-x402/
-├── Permit2/               # permit2 contract crate and permit2-cli
-└── X402UptoPermit2Proxy/  # this repository
-```
+Permit2 lives in its own repository, [casper-ecosystem/permit2](https://github.com/casper-ecosystem/permit2). This repository depends on its `permit2` and `permit2-cli` crates by git, at the revision pinned in `Cargo.lock`; run `cargo update -p permit2 -p permit2-cli` to move to its latest `master`.
 
 ## Entry points
 
@@ -18,7 +12,7 @@ x402/
 | `permit2()` | Anyone |
 | `settle(token, amount, nonce, deadline, owner, public_key, signature, settlement_amount, to, facilitator, valid_after)` | Facilitator |
 
-`settle` reverts, in order, with 39000 `InvalidAmount` if `settlement_amount` is 0, 39001 `AmountExceedsPermitted` if it exceeds the signed `amount`, 39002 `UnauthorizedFacilitator` unless the caller is `facilitator`, and 39003 `PaymentTooEarly` before `valid_after`. It then calls Permit2's `permit_witness_transfer_from` with the witness `(to, facilitator, valid_after)` and `to` as the recipient, so Permit2's errors (38000–38008) pass through, and emits `Settled { owner, facilitator, token, to, amount, nonce, valid_after, witness }` with the same `witness` as Permit2's `PermittedWitnessTransfer`. The proxy has no admin and cannot be upgraded.
+`settle` reverts, in order, with 39000 `InvalidAmount` if `settlement_amount` is 0, 39001 `AmountExceedsPermitted` if it exceeds the signed `amount`, 39002 `UnauthorizedFacilitator` unless the caller is `facilitator`, and 39003 `PaymentTooEarly` before `valid_after`. It then calls Permit2's `permit_witness_transfer_from` with the witness `(to, facilitator, valid_after)` and `to` as the recipient, so Permit2's errors (38000–38008) pass through, and emits `Settled { owner, facilitator, token, to, amount, nonce, valid_after, witness }` with the same `witness` as Permit2's `PermittedWitnessTransfer`. The proxy has no admin and cannot be upgraded. Its emergency stop is Permit2's: while the Permit2 admin has it paused, `settle` reverts with 21001 `UnpausedRequired` before the nonce is used, so the signed payment can still settle after `unpause`.
 
 ## Signing
 
@@ -58,6 +52,6 @@ just cli scenario UptoSettle --amount 5000 --settlement_amount 1858 --to <accoun
 just cli contract X402UptoPermit2Proxy permit2
 ```
 
-`deploy` uses the `Permit2` entry in the contracts file. To bind the proxy to a Permit2 deployed from the Permit2 repository, copy that `[[contracts]]` entry from its `resources/<network>-contracts.toml` into this repository's file first; otherwise `deploy` deploys a new Permit2 with chain name `casper:<ODRA_CASPER_LIVENET_CHAIN_NAME>` (or `PERMIT2_CHAIN_NAME`). It stops if the contracts file holds a proxy bound to another Permit2.
+`deploy` uses the `Permit2` entry in the contracts file. To bind the proxy to a Permit2 deployed from the Permit2 repository, copy that `[[contracts]]` entry from its `resources/<network>-contracts.toml` into this repository's file first; otherwise `deploy` deploys a new Permit2 with chain name `casper:<ODRA_CASPER_LIVENET_CHAIN_NAME>` (or `PERMIT2_CHAIN_NAME`) and the CEP-96 metadata in the optional `PERMIT2_CONTRACT_*` variables (see `.env.example`). The deployer becomes the Permit2 admin, who can pause it. It stops if the contracts file holds a proxy bound to another Permit2.
 
 Scenarios default `--token` to the deployed `TestToken`; pass `--token <hash-...>` for any other CEP-18. `UptoSettle` picks a random unordered nonce unless `--nonce` is given, defaults `--settlement_amount` to `--amount`, `--valid_after` to now − 60 s, `--deadline` to now + 1 hour, and rejects a `--valid_after` later than `--deadline`. Run `just cli scenario <Name> --help` for every option.
