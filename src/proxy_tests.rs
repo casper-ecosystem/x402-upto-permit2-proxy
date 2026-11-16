@@ -7,6 +7,7 @@ use crate::proxy::{
 use crate::{Witness, WITNESS_TYPE_STRING};
 use casper_eip_712::Eip712Struct;
 use odra::casper_types::{bytesrepr::Bytes, PublicKey, U256};
+use odra::contract_def::{EntrypointType, HasEntrypoints};
 use odra::host::{Deployer, HostEnv};
 use odra::prelude::*;
 use odra_modules::cep18::errors::Error as Cep18Error;
@@ -19,6 +20,22 @@ use permit2::testing::token::{TestToken, TestTokenHostRef, TestTokenInitArgs};
 
 const CHAIN_NAME: &str = "casper:casper-test";
 const INITIAL_BALANCE: u64 = 1_000_000;
+/// CEP-96 metadata the fixture installs the proxy with.
+const CONTRACT_NAME: &str = "X402UptoPermit2Proxy";
+const CONTRACT_DESCRIPTION: &str = "Settles x402 upto payments through Permit2";
+const CONTRACT_ICON_URI: &str = "https://example.com/x402.svg";
+const CONTRACT_PROJECT_URI: &str = "https://example.com/x402";
+
+/// Proxy install arguments with only a CEP-96 name.
+fn named_proxy_args(permit2: Address, name: &str) -> X402UptoPermit2ProxyInitArgs {
+    X402UptoPermit2ProxyInitArgs {
+        permit2,
+        contract_name: Some(name.to_string()),
+        contract_description: None,
+        contract_icon_uri: None,
+        contract_project_uri: None,
+    }
+}
 
 struct Fixture {
     env: HostEnv,
@@ -64,6 +81,10 @@ fn setup() -> Fixture {
         &env,
         X402UptoPermit2ProxyInitArgs {
             permit2: permit2.address(),
+            contract_name: Some(CONTRACT_NAME.to_string()),
+            contract_description: Some(CONTRACT_DESCRIPTION.to_string()),
+            contract_icon_uri: Some(CONTRACT_ICON_URI.to_string()),
+            contract_project_uri: Some(CONTRACT_PROJECT_URI.to_string()),
         },
     );
 
@@ -83,6 +104,56 @@ fn setup() -> Fixture {
 fn proxy_stores_permit2() {
     let f = setup();
     assert_eq!(f.proxy.permit2(), f.permit2.address());
+}
+
+#[test]
+fn init_stores_cep96_metadata() {
+    let f = setup();
+    assert_eq!(f.proxy.contract_name(), Some(CONTRACT_NAME.to_string()));
+    assert_eq!(
+        f.proxy.contract_description(),
+        Some(CONTRACT_DESCRIPTION.to_string())
+    );
+    assert_eq!(
+        f.proxy.contract_icon_uri(),
+        Some(CONTRACT_ICON_URI.to_string())
+    );
+    assert_eq!(
+        f.proxy.contract_project_uri(),
+        Some(CONTRACT_PROJECT_URI.to_string())
+    );
+}
+
+#[test]
+fn cep96_metadata_is_optional() {
+    let f = setup();
+    let proxy =
+        X402UptoPermit2Proxy::deploy(&f.env, named_proxy_args(f.permit2.address(), CONTRACT_NAME));
+    assert_eq!(proxy.contract_name(), Some(CONTRACT_NAME.to_string()));
+    assert_eq!(proxy.contract_description(), None);
+    assert_eq!(proxy.contract_icon_uri(), None);
+    assert_eq!(proxy.contract_project_uri(), None);
+}
+
+#[test]
+fn cep96_metadata_is_per_deployment() {
+    let f = setup();
+    let other =
+        X402UptoPermit2Proxy::deploy(&f.env, named_proxy_args(f.permit2.address(), "Other"));
+    assert_eq!(other.contract_name(), Some("Other".to_string()));
+    assert_eq!(f.proxy.contract_name(), Some(CONTRACT_NAME.to_string()));
+}
+
+/// Nothing can change the metadata (or the Permit2 address) after install:
+/// `settle` is the only mutable entry point besides the constructor.
+#[test]
+fn settle_is_the_only_mutable_entry_point() {
+    let mutable: Vec<String> = X402UptoPermit2Proxy::entrypoints()
+        .into_iter()
+        .filter(|e| e.is_mutable && !matches!(e.ty, EntrypointType::Constructor))
+        .map(|e| e.name)
+        .collect();
+    assert_eq!(mutable, vec!["settle".to_string()]);
 }
 
 /// Signed maximum used by most tests.

@@ -8,11 +8,14 @@ Permit2 lives in its own repository, [casper-ecosystem/permit2](https://github.c
 
 | Entry point | Caller |
 | --- | --- |
-| `init(permit2)` | Deployer |
+| `init(permit2, contract_name, contract_description, contract_icon_uri, contract_project_uri)` | Deployer |
 | `permit2()` | Anyone |
+| `contract_name()`, `contract_description()`, `contract_icon_uri()`, `contract_project_uri()` (CEP-96) | Anyone |
 | `settle(token, amount, nonce, deadline, owner, public_key, signature, settlement_amount, to, facilitator, valid_after)` | Facilitator |
 
 `settle` reverts, in order, with 39000 `InvalidAmount` if `settlement_amount` is 0, 39001 `AmountExceedsPermitted` if it exceeds the signed `amount`, 39002 `UnauthorizedFacilitator` unless the caller is `facilitator`, and 39003 `PaymentTooEarly` before `valid_after`. It then calls Permit2's `permit_witness_transfer_from` with the witness `(to, facilitator, valid_after)` and `to` as the recipient, so Permit2's errors (38000–38008) pass through, and emits `Settled { owner, facilitator, token, to, amount, nonce, valid_after, witness }` with the same `witness` as Permit2's `PermittedWitnessTransfer`. The proxy has no admin and cannot be upgraded. Its emergency stop is Permit2's: while the Permit2 admin has it paused, `settle` reverts with 21001 `UnpausedRequired` before the nonce is used, so the signed payment can still settle after `unpause`.
+
+Metadata (CEP-96): `init` takes an optional `contract_name`, `contract_description`, `contract_icon_uri` and `contract_project_uri`, stored in the CEP-96 named keys of the same names. There are no setters, so they cannot change after install.
 
 ## Signing
 
@@ -53,5 +56,7 @@ just cli contract X402UptoPermit2Proxy permit2
 ```
 
 `deploy` uses the `Permit2` entry in the contracts file. To bind the proxy to a Permit2 deployed from the Permit2 repository, copy that `[[contracts]]` entry from its `resources/<network>-contracts.toml` into this repository's file first; otherwise `deploy` deploys a new Permit2 with chain name `casper:<ODRA_CASPER_LIVENET_CHAIN_NAME>` (or `PERMIT2_CHAIN_NAME`) and the CEP-96 metadata in the optional `PERMIT2_CONTRACT_*` variables (see `.env.example`). The deployer becomes the Permit2 admin, who can pause it. It stops if the contracts file holds a proxy bound to another Permit2.
+
+The proxy's CEP-96 metadata comes from `X402_PROXY_CONTRACT_NAME`, `X402_PROXY_CONTRACT_DESCRIPTION`, `X402_PROXY_CONTRACT_ICON_URI` and `X402_PROXY_CONTRACT_PROJECT_URI`; name and description default to `X402UptoPermit2Proxy` and a short description, and the URIs stay unset unless given. They are fixed at deployment, and a proxy already in the contracts file is reused as is.
 
 Scenarios default `--token` to the deployed `TestToken`; pass `--token <hash-...>` for any other CEP-18. `UptoSettle` picks a random unordered nonce unless `--nonce` is given, defaults `--settlement_amount` to `--amount`, `--valid_after` to now − 60 s, `--deadline` to now + 1 hour, and rejects a `--valid_after` later than `--deadline`. Run `just cli scenario <Name> --help` for every option.

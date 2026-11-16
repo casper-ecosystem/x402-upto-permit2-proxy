@@ -151,6 +151,10 @@ mod tests {
             &env,
             X402UptoPermit2ProxyInitArgs {
                 permit2: permit2.address(),
+                contract_name: None,
+                contract_description: None,
+                contract_icon_uri: None,
+                contract_project_uri: None,
             },
         );
         env.advance_block_time(1_000_000);

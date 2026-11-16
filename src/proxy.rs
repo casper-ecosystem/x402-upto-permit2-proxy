@@ -7,20 +7,48 @@ use casper_eip_712::Eip712Struct;
 use odra::casper_types::{bytesrepr::Bytes, PublicKey, U256};
 use odra::prelude::*;
 use odra::ContractRef;
+use odra_modules::cep96::{Cep96, Cep96ContractMetadata};
 use permit2::permit2::Permit2ContractRef;
 
 /// Settles x402 `upto` payments through Permit2. Non-upgradable, no admin: the
-/// Permit2 address is set once at `init`.
+/// Permit2 address and the CEP-96 metadata are set once at `init`.
 #[odra::module(events = [Settled], errors = Error)]
 pub struct X402UptoPermit2Proxy {
     permit2: Var<Address>,
+    /// CEP-96 contract metadata, fixed at `init`.
+    metadata: SubModule<Cep96>,
 }
 
 #[odra::module]
 impl X402UptoPermit2Proxy {
-    /// Stores the Permit2 package address this proxy settles through.
-    pub fn init(&mut self, permit2: Address) {
+    delegate! {
+        to self.metadata {
+            /// CEP-96: name, description, icon, and URI of the project.
+            fn contract_name(&self) -> Option<String>;
+            fn contract_description(&self) -> Option<String>;
+            fn contract_icon_uri(&self) -> Option<String>;
+            fn contract_project_uri(&self) -> Option<String>;
+        }
+    }
+
+    /// Stores the Permit2 package address this proxy settles through and the
+    /// CEP-96 metadata. Each metadata value is optional; none has a setter, so
+    /// they cannot change after install.
+    pub fn init(
+        &mut self,
+        permit2: Address,
+        contract_name: Option<String>,
+        contract_description: Option<String>,
+        contract_icon_uri: Option<String>,
+        contract_project_uri: Option<String>,
+    ) {
         self.permit2.set(permit2);
+        self.metadata.init(
+            contract_name,
+            contract_description,
+            contract_icon_uri,
+            contract_project_uri,
+        );
     }
 
     /// The Permit2 package address set at `init`.

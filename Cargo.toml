@@ -6,6 +6,7 @@ edition = "2021"
 [dependencies]
 permit2 = { workspace = true }
 odra = { workspace = true }
+odra-modules = { workspace = true }
 casper-eip-712 = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
@@ -13,7 +14,6 @@ odra-build = { workspace = true }
 
 [dev-dependencies]
 odra-test = { workspace = true }
-odra-modules = { workspace = true }
 
 [build-dependencies]
 odra-build = { workspace = true }
