@@ -4,6 +4,51 @@ Odra implementation of the Casper pieces of the x402 `upto` scheme (`docs/scheme
 
 Permit2 lives in its own repository, [casper-ecosystem/permit2](https://github.com/casper-ecosystem/permit2). This repository depends on its `permit2` and `permit2-cli` crates by git, at the revision pinned in `Cargo.lock`; run `cargo update -p permit2 -p permit2-cli` to move to its latest `master`.
 
+## Payment flow
+
+The client authorizes up to `amount` once, the server settles only what the request actually used (`settlement_amount`), and only the facilitator named in the witness can submit it.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Client (payer)
+    participant Server as Resource server
+    participant Facilitator
+    participant Proxy as X402UptoPermit2Proxy
+    participant Permit2
+    participant Token as CEP-18 token
+
+    Note over Client,Token: One-time setup
+    Client->>Token: approve(Permit2, U256::MAX)
+
+    Note over Client,Server: Request and authorize
+    Client->>Server: GET /resource
+    Server-->>Client: 402 Payment Required<br/>(scheme upto, token, max amount, pay to, facilitator)
+    Client->>Client: Sign PermitWitnessTransferFrom<br/>spender = proxy, permitted = (token, amount),<br/>nonce, deadline, witness = (to, facilitator, valid_after)
+    Client->>Server: GET /resource + signed payment payload
+
+    Server->>Facilitator: verify(payload, requirements)
+    Facilitator-->>Server: valid
+    Server->>Server: Serve the request and measure usage<br/>settlement_amount ≤ amount
+
+    Note over Server,Token: Settle the amount used
+    Server->>Facilitator: settle(payload, settlement_amount)
+    Facilitator->>Proxy: settle(token, amount, nonce, deadline, owner,<br/>public_key, signature, settlement_amount, to,<br/>facilitator, valid_after)
+    Proxy->>Proxy: settlement_amount > 0 and ≤ amount,<br/>caller == facilitator, now ≥ valid_after<br/>(40230–40233)
+    Proxy->>Permit2: permit_witness_transfer_from(token, amount, nonce, deadline,<br/>owner, public_key, signature, to, settlement_amount,<br/>witness hash, witness type string)
+    Permit2->>Permit2: Not paused, deadline not passed, nonce unused (marks it used),<br/>signature by owner over digest with spender = proxy (40500–40508, 21001)
+    Permit2->>Permit2: emit PermittedWitnessTransfer
+    Permit2->>Token: transfer_from(owner, to, settlement_amount)
+    Token-->>Permit2: ok
+    Permit2-->>Proxy: ok
+    Proxy->>Proxy: emit Settled
+    Proxy-->>Facilitator: deploy succeeds
+    Facilitator-->>Server: settled (deploy hash)
+    Server-->>Client: 200 OK + resource + settlement receipt
+```
+
+Any revert in steps 11–18 rolls back the whole deploy, so the nonce stays unused and the client is not charged. The client's signature binds the proxy as spender and the witness binds `to`, `facilitator` and `valid_after`, so neither the server nor another facilitator can redirect funds or settle more than `amount`.
+
 ## Entry points
 
 | Entry point | Caller |
